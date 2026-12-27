@@ -1,1 +1,0 @@
-# efodboll-cup
