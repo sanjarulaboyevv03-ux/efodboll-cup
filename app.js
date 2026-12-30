@@ -1,6 +1,11 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+import {
+  getDatabase,
+  ref,
+  onValue,
+  runTransaction
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA-QsLez7MP72zoWQVmel_tA6FvPN16AhQ",
@@ -14,10 +19,14 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const database = getDatabase(app);
+const db = getDatabase(app);
 
-const bracket = document.getElementById("bracket");
+const form = document.getElementById("registrationForm");
+const countBox = document.getElementById("registrationCount");
+const message = document.getElementById("registrationMessage");
+const button = document.getElementById("registerButton");
 const statusBox = document.getElementById("tournamentStatus");
+const bracket = document.getElementById("bracket");
 
 const rounds = [
   { name: "1/32 FINAL", count: 32 },
@@ -28,74 +37,92 @@ const rounds = [
   { name: "FINAL", count: 1 }
 ];
 
-function makeTeam(name, score, isWinner) {
+function makeTeam(name, score, winner) {
   const el = document.createElement("div");
-  el.className = "team" + (isWinner ? " winner" : "");
+  el.className = "team" + (winner ? " winner" : "");
   el.textContent = name || "—";
 
   if (score !== undefined && score !== null) {
-    const scoreEl = document.createElement("span");
-    scoreEl.textContent = score;
-    el.appendChild(scoreEl);
+    const s = document.createElement("span");
+    s.textContent = score;
+    el.appendChild(s);
   }
 
   return el;
 }
 
 function render(data) {
-  const tournament = data.tournament || {};
-  const matches = data.matches || {};
   const players = data.players || {};
+  const matches = data.matches || {};
+  const tournament = data.tournament || {};
+
+  const total = Object.keys(players).length;
+  const open = total < 64 &&
+    tournament.status !== "started" &&
+    tournament.status !== "finished";
+
+  countBox.textContent = total + " / 64 o‘yinchi";
+
+  if (total >= 64) {
+    statusBox.textContent = "🔒 Ro‘yxatdan o‘tish yopildi!";
+  } else if (tournament.status === "started") {
+    statusBox.textContent = "⚽ Turnir boshlandi!";
+  } else if (tournament.status === "finished") {
+    statusBox.textContent = "🏆 Turnir yakunlandi!";
+  } else {
+    statusBox.textContent = "Ro‘yxatdan o‘tish • " + total + "/64";
+  }
+
+  form.querySelectorAll("input").forEach(input => {
+    input.disabled = !open;
+  });
+
+  button.disabled = !open;
+  button.textContent = open
+    ? "RO‘YXATDAN O‘TISH"
+    : "QABUL YOPILGAN";
 
   bracket.replaceChildren();
 
-  rounds.forEach((round, roundIndex) => {
+  rounds.forEach((round, index) => {
     const column = document.createElement("div");
     column.className = "round";
 
-    const title = document.createElement("h3");
-    title.textContent = round.name;
-    column.appendChild(title);
+    const heading = document.createElement("h3");
+    heading.textContent = round.name;
+    column.appendChild(heading);
 
     for (let number = 1; number <= round.count; number++) {
       const match = Object.values(matches).find(m =>
-        Number(m.round) === roundIndex + 1 &&
+        Number(m.round) === index + 1 &&
         Number(m.number) === number
       );
 
       const card = document.createElement("div");
       card.className = "match";
 
-      const p1Winner = match &&
-        String(match.winnerId) === String(match.player1Id) &&
-        match.status === "approved";
-
-      const p2Winner = match &&
-        String(match.winnerId) === String(match.player2Id) &&
-        match.status === "approved";
-
       card.appendChild(makeTeam(
-        match?.player1Username ? "@" + match.player1Username : "—",
+        match?.player1Username
+          ? "@" + match.player1Username : "—",
         match?.score1,
-        p1Winner
+        match?.status === "approved" &&
+        String(match.winnerId) === String(match.player1Id)
       ));
 
       card.appendChild(makeTeam(
-        match?.player2Username ? "@" + match.player2Username : "—",
+        match?.player2Username
+          ? "@" + match.player2Username : "—",
         match?.score2,
-        p2Winner
+        match?.status === "approved" &&
+        String(match.winnerId) === String(match.player2Id)
       ));
 
       const state = document.createElement("small");
       state.className = "match-status";
-
-      if (match?.status === "approved") {
-        state.textContent = "✅ Tasdiqlandi";
-      } else if (match) {
-        state.textContent = "⏳ O‘yin kutilmoqda";
-      } else {
-        state.textContent = "Juftlik kutilmoqda";
-      }
+      state.textContent = match?.status === "approved"
+        ? "✅ Tasdiqlandi"
+        : match ? "⏳ O‘yin kutilmoqda"
+        : "Juftlik kutilmoqda";
 
       card.appendChild(state);
       column.appendChild(card);
@@ -103,26 +130,74 @@ function render(data) {
 
     bracket.appendChild(column);
   });
-
-  const playerCount = Object.keys(players).length;
-
-  if (tournament.status === "finished") {
-    statusBox.textContent =
-      "🏆 Turnir yakunlandi! Chempion: @" +
-      (tournament.championUsername || "");
-  } else if (tournament.status === "started") {
-    statusBox.textContent =
-      "⚽ Turnir boshlandi • " + playerCount + "/64 o‘yinchi";
-  } else {
-    statusBox.textContent =
-      "Ro‘yxatdan o‘tish • " + playerCount + "/64 o‘yinchi";
-  }
 }
 
-onValue(ref(database, "/"), snapshot => {
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const fullName = document.getElementById("fullName").value.trim();
+  const telegramId = document.getElementById("telegramId").value.trim();
+  const efootballId = document.getElementById("efootballId").value.trim();
+  const gameNickname = document.getElementById("gameNickname").value.trim();
+
+  if (!/^[0-9]{5,15}$/.test(telegramId)) {
+    message.textContent = "Telegram ID noto‘g‘ri!";
+    return;
+  }
+
+  message.textContent = "Ma’lumotlar yuborilmoqda...";
+  button.disabled = true;
+
+  try {
+    const result = await runTransaction(ref(db, "/"), current => {
+      const data = current || {};
+      const players = data.players || {};
+      const tournament = data.tournament || {};
+
+      if (
+        Object.keys(players).length >= 64 ||
+        players[telegramId] ||
+        tournament.status === "started" ||
+        tournament.status === "finished"
+      ) {
+        return;
+      }
+
+      return {
+        ...data,
+        players: {
+          ...players,
+          [telegramId]: {
+            fullName,
+            telegramId,
+            efootballId,
+            gameNickname,
+            registeredAt: Date.now()
+          }
+        }
+      };
+    }, { applyLocally: false });
+
+    if (result.committed) {
+      message.textContent = "✅ Siz muvaffaqiyatli ro‘yxatdan o‘tdingiz!";
+      form.reset();
+    } else {
+      message.textContent =
+        "❌ ID band, joylar to‘lgan yoki turnir boshlangan!";
+    }
+
+  } catch (error) {
+    console.error(error);
+    message.textContent =
+      "Firebase xatosi! Database Rules sozlamalarini tekshirish kerak.";
+  }
+
+  button.disabled = false;
+});
+
+onValue(ref(db, "/"), snapshot => {
   render(snapshot.val() || {});
 }, error => {
   console.error(error);
-  statusBox.textContent =
-    "Firebase ma’lumotlarini yuklashda xatolik!";
+  statusBox.textContent = "Firebase bilan aloqa xatosi!";
 });
