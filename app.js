@@ -1,3 +1,4 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 
 import {
@@ -20,6 +21,9 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+
+// Bot bilan umumiy Firebase manzili
+const tournamentRef = ref(db, "tournament");
 
 const form = document.getElementById("registrationForm");
 const countBox = document.getElementById("registrationCount");
@@ -63,12 +67,12 @@ function render(data) {
 
   countBox.textContent = total + " / 64 o‘yinchi";
 
-  if (total >= 64) {
-    statusBox.textContent = "🔒 Ro‘yxatdan o‘tish yopildi!";
+  if (tournament.status === "finished") {
+    statusBox.textContent = "🏆 Turnir yakunlandi!";
   } else if (tournament.status === "started") {
     statusBox.textContent = "⚽ Turnir boshlandi!";
-  } else if (tournament.status === "finished") {
-    statusBox.textContent = "🏆 Turnir yakunlandi!";
+  } else if (total >= 64) {
+    statusBox.textContent = "🔒 Ro‘yxatdan o‘tish yopildi!";
   } else {
     statusBox.textContent = "Ro‘yxatdan o‘tish • " + total + "/64";
   }
@@ -119,6 +123,7 @@ function render(data) {
 
       const state = document.createElement("small");
       state.className = "match-status";
+
       state.textContent = match?.status === "approved"
         ? "✅ Tasdiqlandi"
         : match ? "⏳ O‘yin kutilmoqda"
@@ -135,10 +140,17 @@ function render(data) {
 form.addEventListener("submit", async event => {
   event.preventDefault();
 
-  const fullName = document.getElementById("fullName").value.trim();
-  const telegramId = document.getElementById("telegramId").value.trim();
-  const efootballId = document.getElementById("efootballId").value.trim();
-  const gameNickname = document.getElementById("gameNickname").value.trim();
+  const fullName =
+    document.getElementById("fullName").value.trim();
+
+  const telegramId =
+    document.getElementById("telegramId").value.trim();
+
+  const efootballId =
+    document.getElementById("efootballId").value.trim();
+
+  const gameNickname =
+    document.getElementById("gameNickname").value.trim();
 
   if (!/^[0-9]{5,15}$/.test(telegramId)) {
     message.textContent = "Telegram ID noto‘g‘ri!";
@@ -149,37 +161,45 @@ form.addEventListener("submit", async event => {
   button.disabled = true;
 
   try {
-    const result = await runTransaction(ref(db, "/"), current => {
-      const data = current || {};
-      const players = data.players || {};
-      const tournament = data.tournament || {};
+    const result = await runTransaction(
+      tournamentRef,
+      current => {
+        const data = current || {};
+        const players = data.players || {};
+        const tournament = data.tournament || {};
 
-      if (
-        Object.keys(players).length >= 64 ||
-        players[telegramId] ||
-        tournament.status === "started" ||
-        tournament.status === "finished"
-      ) {
-        return;
-      }
-
-      return {
-        ...data,
-        players: {
-          ...players,
-          [telegramId]: {
-            fullName,
-            telegramId,
-            efootballId,
-            gameNickname,
-            registeredAt: Date.now()
-          }
+        if (
+          Object.keys(players).length >= 64 ||
+          players[telegramId] ||
+          tournament.status === "started" ||
+          tournament.status === "finished"
+        ) {
+          return;
         }
-      };
-    }, { applyLocally: false });
+
+        return {
+          ...data,
+          players: {
+            ...players,
+            [telegramId]: {
+              id: Number(telegramId),
+              username: gameNickname,
+              fullName,
+              telegramId,
+              efootballId,
+              gameNickname,
+              joined: true,
+              registeredAt: Date.now()
+            }
+          }
+        };
+      },
+      { applyLocally: false }
+    );
 
     if (result.committed) {
-      message.textContent = "✅ Siz muvaffaqiyatli ro‘yxatdan o‘tdingiz!";
+      message.textContent =
+        "✅ Siz muvaffaqiyatli ro‘yxatdan o‘tdingiz!";
       form.reset();
     } else {
       message.textContent =
@@ -189,15 +209,19 @@ form.addEventListener("submit", async event => {
   } catch (error) {
     console.error(error);
     message.textContent =
-      "Firebase xatosi! Database Rules sozlamalarini tekshirish kerak.";
+      "Firebase xatosi! Database Rules sozlamalarini tekshiring.";
   }
 
   button.disabled = false;
 });
 
-onValue(ref(db, "/"), snapshot => {
-  render(snapshot.val() || {});
-}, error => {
-  console.error(error);
-  statusBox.textContent = "Firebase bilan aloqa xatosi!";
-});
+onValue(
+  tournamentRef,
+  snapshot => {
+    render(snapshot.val() || {});
+  },
+  error => {
+    console.error(error);
+    statusBox.textContent = "Firebase bilan aloqa xatosi!";
+  }
+);
