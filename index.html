@@ -1,12 +1,49 @@
-
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EFOOTBALL CUP</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EFOOTBALL CUP</title>
+<link rel="stylesheet" href="style.css">
+
+<style>
+.registration {
+  margin: 25px 0;
+  padding: 20px;
+  background: #111d32;
+  border: 1px solid #20d98a;
+  border-radius: 15px;
+}
+.registration h2 { color: #20d98a; }
+.registration label {
+  display: block;
+  margin-top: 15px;
+}
+.registration input {
+  width: 100%;
+  padding: 13px;
+  margin-top: 7px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid #405574;
+  background: #080e1b;
+  color: white;
+  font-size: 16px;
+}
+.registration button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 20px;
+  border: none;
+  border-radius: 8px;
+  background: #20d98a;
+  font-weight: bold;
+  font-size: 16px;
+}
+#registrationMessage { color: #20d98a; }
+</style>
 </head>
+
 <body>
 
 <header>
@@ -15,19 +52,55 @@
 </header>
 
 <main>
-  <section class="hero">
-    <h2>🏆 Chempionlik sari yo‘l</h2>
-    <p>64 nafar o‘yinchi. Bitta chempion.</p>
-    <div id="tournamentStatus">Turnir boshlanishi kutilmoqda</div>
-  </section>
 
-  <section class="bracket-section">
-    <h2>TURNIR SETKASI</h2>
-    <p>Qur’a tashlangach, barcha juftliklar ko‘rinadi.</p>
-    <div id="bracket" class="bracket">
-      <p>🎲 Qur’a natijalari kutilmoqda...</p>
-    </div>
-  </section>
+<section class="hero">
+  <h2>🏆 Chempionlik sari yo‘l</h2>
+  <p>64 nafar o‘yinchi. Bitta chempion.</p>
+  <div id="tournamentStatus">
+    Turnir boshlanishi kutilmoqda
+  </div>
+</section>
+
+<section class="registration">
+  <h2>📝 TURNIRGA RO‘YXATDAN O‘TISH</h2>
+
+  <h3 id="registrationCount">0 / 64 o‘yinchi</h3>
+
+  <form id="registrationForm">
+
+    <label>Ism-familiya</label>
+    <input id="fullName" type="text"
+      placeholder="Ismingiz" required>
+
+    <label>Telegram ID</label>
+    <input id="telegramId" type="number"
+      placeholder="Telegram ID" required>
+
+    <label>eFootball ID</label>
+    <input id="efootballId" type="text"
+      placeholder="eFootball ID" required>
+
+    <label>O‘yindagi taxallus</label>
+    <input id="gameNickname" type="text"
+      placeholder="O‘yin nomingiz" required>
+
+    <button id="registerButton" type="submit">
+      RO‘YXATDAN O‘TISH
+    </button>
+
+    <p id="registrationMessage"></p>
+  </form>
+</section>
+
+<section class="bracket-section">
+  <h2>TURNIR SETKASI</h2>
+  <p>Qur’a natijalari va o‘yinlar</p>
+
+  <div id="bracket" class="bracket">
+    <p>🎲 Qur’a natijalari kutilmoqda...</p>
+  </div>
+</section>
+
 </main>
 
 <footer>
@@ -35,5 +108,6 @@
 </footer>
 
 <script type="module" src="app.js"></script>
+
 </body>
 </html>
